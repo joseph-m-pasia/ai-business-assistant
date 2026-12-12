@@ -1,0 +1,14 @@
+
+{
+    "company_name": "JMP",
+    "business_type": "Property maintenance and repair",
+    "verified_services": [],
+    "maintenance_contracts": null,
+    "prices": {},
+    "appointment_availability": null,
+    "supported_languages": [
+        "English",
+        "German"
+    ],
+    "business_location": "Zurich, Switzerland"
+}

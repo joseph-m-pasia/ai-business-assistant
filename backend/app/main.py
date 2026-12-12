@@ -108,45 +108,10 @@ Ollama runs separately from the FastAPI backend.
    - No invented services, prices or contract terms.
    - No unsupported appointment confirmations.
 
-
-========================================
-5. KNOWN ISSUES – TO BE RESOLVED
-========================================
-
-The current Qwen 2.5 3B implementation has
-the following known issues:
-
-1. The assistant sometimes responds in German
-   when English is requested.
-
-2. The assistant invents services and business
-   information that have not been verified.
-
-3. Some German responses contain unnatural or
-   incorrect expressions.
-
-4. The assistant does not always follow the
-   customer's actual question.
-
-NEXT DEVELOPMENT TASKS:
-
-- Inspect the complete /chat endpoint in main.py.
-- Verify the language parameter and system prompt.
-- Test the model directly through Ollama.
-- Compare direct Ollama responses with API responses.
-- Configure verified JMP business information.
-- Improve response quality and language consistency.
-- Test English and German customer enquiries.
-
-IMPORTANT:
-
-Do not use the current AI receptionist for real
-customer interactions until these issues are resolved.
-
-Do not delete or move Ollama model files while
-the Ollama service is running.
 """
 
+import json
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -169,32 +134,36 @@ MODEL = "qwen2.5:3b"
 # Only add information here after it has been
 # confirmed as accurate for the business.
 
-JMP_BUSINESS_INFO = {
-    "company_name": "JMP",
-    "business_type": "Property maintenance and repair",
+# ==========================================
+# LOAD JMP BUSINESS INFORMATION FROM JSON
+# ==========================================
 
-    # Empty until the services are verified.
-    "verified_services": [],
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-    # Empty until contract details are verified.
-    "maintenance_contracts": None,
+BUSINESS_INFO_FILE = (
+    PROJECT_ROOT / "data" / "business_info.json"
+)
 
-    # Empty until prices are verified.
-    "prices": {},
 
-    # Empty until business availability is verified.
-    "appointment_availability": None
-}
+def load_business_information():
+    """
+    Loads JMP business information from JSON.
+    """
+
+    with open(BUSINESS_INFO_FILE, "r", encoding="utf-8") as file:
+        return json.load(file)
 
 
 def get_business_information():
     """
-    Returns verified JMP business information
-    as text for the AI receptionist.
+    Loads and formats verified JMP business information
+    for use in the AI receptionist prompt.
     """
 
-    info = JMP_BUSINESS_INFO
+    # Load business information from the JSON file
+    info = load_business_information()
 
+    # Format verified services
     verified_services = info["verified_services"]
 
     if verified_services:
@@ -202,26 +171,32 @@ def get_business_information():
     else:
         services_text = "No services have been verified yet."
 
+    # Format maintenance contracts
     if info["maintenance_contracts"] is None:
         contracts_text = "Not yet verified."
     else:
         contracts_text = str(info["maintenance_contracts"])
 
+    # Return formatted business information
     return f"""
-        COMPANY: {info["company_name"]}
-        BUSINESS TYPE: {info["business_type"]}
+COMPANY: {info["company_name"]}
+BUSINESS TYPE: {info["business_type"]}
+BUSINESS LOCATION: {info.get("business_location", "Not specified")}
 
-        VERIFIED SERVICES:
-        {services_text}
+SUPPORTED LANGUAGES:
+{", ".join(info.get("supported_languages", []))}
 
-        MAINTENANCE CONTRACTS:
-        {contracts_text}
+VERIFIED SERVICES:
+{services_text}
 
-        PRICES:
-        {info["prices"]}
+MAINTENANCE CONTRACTS:
+{contracts_text}
 
-        APPOINTMENT AVAILABILITY:
-        {info["appointment_availability"]}
+PRICES:
+{info["prices"]}
+
+APPOINTMENT AVAILABILITY:
+{info["appointment_availability"]}
 """
 
 
@@ -262,42 +237,48 @@ def chat(request: ChatRequest):
     print("REQUESTED LANGUAGE:", request.language)
 
     try:
- 
-business_information = get_business_information()
+        # Load verified business information from JSON
+        JMP_BUSINESS_INFO = load_business_information()
 
-system_prompt = f"""
-    You are the professional customer service receptionist
-    of JMP, a Swiss property maintenance and repair company.
+        # Format business information for the AI prompt
+        business_information = get_business_information()
 
-    YOUR RESPONSE LANGUAGE:
-    The requested language is: {request.language}.
-    Always respond entirely in this language.
+        system_prompt = f"""
+You are the professional customer service receptionist
+of JMP, a Swiss property maintenance and repair company.
 
-    VERIFIED BUSINESS INFORMATION:
-    {business_information}
+YOUR RESPONSE LANGUAGE:
+The requested language is: {request.language}.
+Always respond entirely in this language.
 
-    STRICT BUSINESS RULES:
-    1. Treat the verified business information above
-    as your only source of company facts.
-    2. Never invent services, prices, contracts,
-    appointment availability or company information.
-    3. Never assume that a service is offered simply
-    because it is related to property maintenance.
-    4. If information is marked as not verified,
-    explain that the team must confirm it.
-    5. Do not contradict the verified business information.
-    6. Do not claim that a booking or service request
-    has been completed.
+VERIFIED BUSINESS INFORMATION:
+{business_information}
 
-    CUSTOMER COMMUNICATION:
-    - Answer the customer's actual question.
-    - Be friendly, professional and concise.
-    - Use natural language.
-    - Ask relevant follow-up questions when necessary.
-    - Ask no more than two questions at a time.
-    - Do not repeat information unnecessarily.
-    """
+STRICT BUSINESS RULES:
+1. Treat the verified business information above
+   as your only source of company facts.
+2. Never invent services, prices, contracts,
+   appointment availability or company information.
+3. Never assume that a service is offered simply
+   because it is related to property maintenance.
+4. If information is marked as not verified,
+   explain that the team must confirm it.
+5. Do not contradict the verified business information.
+6. Do not claim that a booking or service request
+   has been completed.
+7. Do not interpret the business type or company description
+   as confirmation that specific services are offered.
+   Only services explicitly listed under VERIFIED SERVICES
+   may be presented as services offered by JMP.
 
+CUSTOMER COMMUNICATION:
+- Answer the customer's actual question.
+- Be friendly, professional and concise.
+- Use natural language.
+- Ask relevant follow-up questions when necessary.
+- Ask no more than two questions at a time.
+- Do not repeat information unnecessarily.
+"""
 
         result = ollama_client.chat(
             model=MODEL,
