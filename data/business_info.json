@@ -1,8 +1,20 @@
-
 {
     "company_name": "JMP",
     "business_type": "Property maintenance and repair",
-    "verified_services": [],
+    "services": [
+        {
+            "service_id": "SVC001",
+            "service_name": "Sample Service 1",
+            "description": "Unverified sample service for testing the service catalogue.",
+            "verified": false
+        },
+        {
+            "service_id": "SVC002",
+            "service_name": "Sample Service 2",
+            "description": "Another unverified sample service for testing the service catalogue.",
+            "verified": false
+        }
+    ],
     "maintenance_contracts": null,
     "prices": {},
     "appointment_availability": null,

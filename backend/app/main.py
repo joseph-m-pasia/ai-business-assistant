@@ -156,48 +156,63 @@ def load_business_information():
 
 def get_business_information():
     """
-    Loads and formats verified JMP business information
+    Loads and formats JMP business information
     for use in the AI receptionist prompt.
     """
 
     # Load business information from the JSON file
     info = load_business_information()
 
-    # Format verified services
-    verified_services = info["verified_services"]
+    # Read structured services
+    services = info.get("services") or []
 
+    # Separate verified and unverified services
+    verified_services = [
+        service for service in services
+        if service.get("verified") is True
+    ]
+
+    unverified_services = [
+        service for service in services
+        if service.get("verified") is False
+    ]
+
+    # Format verified services
     if verified_services:
-        services_text = ", ".join(verified_services)
+        services_text = "\n".join(
+            f"- {service['service_name']}: {service['description']}"
+            for service in verified_services
+        )
     else:
         services_text = "No services have been verified yet."
 
     # Format maintenance contracts
-    if info["maintenance_contracts"] is None:
+    if info.get("maintenance_contracts") is None:
         contracts_text = "Not yet verified."
     else:
         contracts_text = str(info["maintenance_contracts"])
 
     # Return formatted business information
     return f"""
-COMPANY: {info["company_name"]}
-BUSINESS TYPE: {info["business_type"]}
-BUSINESS LOCATION: {info.get("business_location", "Not specified")}
+        COMPANY: {info["company_name"]}
+        BUSINESS TYPE: {info["business_type"]}
+        BUSINESS LOCATION: {info.get("business_location", "Not specified")}
 
-SUPPORTED LANGUAGES:
-{", ".join(info.get("supported_languages", []))}
+        SUPPORTED LANGUAGES:
+        {", ".join(info.get("supported_languages", []))}
 
-VERIFIED SERVICES:
-{services_text}
+        VERIFIED SERVICES:
+        {services_text}
 
-MAINTENANCE CONTRACTS:
-{contracts_text}
+        MAINTENANCE CONTRACTS:
+        {contracts_text}
 
-PRICES:
-{info["prices"]}
+        PRICES:
+        {info.get("prices", {})}
 
-APPOINTMENT AVAILABILITY:
-{info["appointment_availability"]}
-"""
+        APPOINTMENT AVAILABILITY:
+        {info.get("appointment_availability")}
+        """
 
 
 class ChatRequest(BaseModel):
